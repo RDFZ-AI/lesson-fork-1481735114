@@ -5,29 +5,18 @@ import type { ExamQuestion } from '@/data/examQuestions'
 
 const matchSchema = z.object({ ids: z.array(z.string()) })
 
-/** 专题 → 匹配题 id 的缓存（本次页面会话内有效） */
-const cache = new Map<string, string[]>()
-
 function filterByIds(pool: ExamQuestion[], ids: string[]): ExamQuestion[] {
   const set = new Set(ids)
   return pool.filter((q) => set.has(q.id))
 }
 
-/**
- * 用大模型从题库中挑出与学习专题直接相关的真题。
- * 返回匹配到的题目；若专题为空或调用失败返回 null（调用方回退全库随机）。
- */
+/** 专题匹配使用当前请求的宿主模型；失败由原界面回退全库随机。 */
 export async function matchExamQuestions(
   topic: string,
   pool: ExamQuestion[]
 ): Promise<ExamQuestion[] | null> {
   const key = topic.trim()
   if (!key || pool.length === 0) return null
-
-  const cached = cache.get(key)
-  if (cached) return filterByIds(pool, cached)
-
-  // 题干截取 42 字参与匹配，控制 token 用量
   const list = pool
     .map((q) => `${q.id}|${q.stem.replace(/\s+/g, ' ').slice(0, 42)}`)
     .join('\n')
@@ -41,12 +30,8 @@ export async function matchExamQuestions(
     },
     { role: 'user' as const, content: `专题：${key}\n\n题库列表：\n${list}` },
   ]
-
-  const raw = await callAI(messages, 'text', 0.2)
+  const raw = await callAI(messages, 'text', 0.2, false)
   const parsed = parseAIJSON(raw, matchSchema)
   if (!parsed.ok) return null
-
-  const ids = parsed.data.ids.filter((id) => typeof id === 'string')
-  cache.set(key, ids)
-  return filterByIds(pool, ids)
+  return filterByIds(pool, parsed.data.ids.filter((id) => typeof id === 'string'))
 }
