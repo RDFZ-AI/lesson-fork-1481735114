@@ -1,42 +1,86 @@
-import http from 'node:http'
+import { startLessonApplication } from './rdfz-runtime/server.cjs'
 
-const base = `/${(process.env.BASE_PATH || '').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '')
-const port = Number(process.env.PORT || 3000)
-const host = process.env.HOSTNAME || '0.0.0.0'
-const send = (res, status, body) => {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
-  res.end(JSON.stringify(body))
+const json = (value, status = 200) => new Response(JSON.stringify(value), {
+  status,
+  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+})
+
+async function readBody(request) {
+  const reader = request.body?.getReader()
+  if (!reader) throw new Error('请求内容为空')
+  const chunks = []
+  let size = 0
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 20_000_000) {
+        await reader.cancel()
+        throw new Error('请求过大')
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-http.createServer(async (req, res) => {
-  const path = new URL(req.url, 'http://localhost').pathname
-  if (req.method === 'GET' && path === `${base}/health`) return send(res, 200, { ok: true })
-  if (req.method !== 'POST' || path !== `${base}/api/chat`) return send(res, 404, { error: 'Not found' })
-  try {
-    let body = ''
-    for await (const chunk of req) {
-      body += chunk
-      if (body.length > 20_000_000) return send(res, 413, { error: '请求过大' })
+function convertMessages(messages) {
+  if (!Array.isArray(messages) || !messages.length) throw new Error('消息不能为空')
+  return messages.map(message => {
+    if (!message || !['system', 'user', 'assistant'].includes(message.role)) {
+      throw new Error('消息角色无效')
     }
-    const { messages, kind, temperature } = JSON.parse(body)
-    if (!Array.isArray(messages) || !['text', 'vision'].includes(kind) || (temperature !== undefined && (typeof temperature !== 'number' || temperature < 0 || temperature > 2))) {
-      return send(res, 400, { error: '请求格式无效' })
+    if (typeof message.content === 'string') {
+      return { role: message.role, content: message.content }
     }
-    const { AI_BASE_URL, AI_API_KEY, AI_TEXT_MODEL, AI_VISION_MODEL } = process.env
-    const model = kind === 'vision' ? AI_VISION_MODEL : AI_TEXT_MODEL
-    if (!AI_BASE_URL || !AI_API_KEY || !model) return send(res, 503, { error: '服务端模型尚未配置' })
-    const upstream = await fetch(`${AI_BASE_URL.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${AI_API_KEY}` },
-      body: JSON.stringify({ model, messages, temperature, stream: false }),
+    if (!Array.isArray(message.content)) throw new Error('消息内容无效')
+    const content = message.content.map(part => {
+      if (part?.type === 'text' && typeof part.text === 'string') {
+        return { type: 'text', text: part.text }
+      }
+      if (part?.type === 'image_url' && typeof part.image_url?.url === 'string') {
+        const image = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=\r\n]+)$/.exec(part.image_url.url)
+        if (!image) throw new Error('图片必须为支持格式的本地 data URL')
+        return { type: 'image', image: { mimeType: image[1], data: image[2] } }
+      }
+      throw new Error('消息片段无效')
     })
-    const data = await upstream.json()
-    if (!upstream.ok) return send(res, 502, { error: '模型服务请求失败' })
-    const value = data.choices?.[0]?.message?.content
-    const content = typeof value === 'string' ? value : Array.isArray(value) ? value.map(p => typeof p === 'string' ? p : p.text || '').join('') : ''
-    if (!content) return send(res, 502, { error: '模型服务返回内容为空' })
-    return send(res, 200, { content })
-  } catch {
-    return send(res, 502, { error: '模型服务请求失败或请求格式无效' })
+    return { role: message.role, content }
+  })
+}
+
+startLessonApplication(async ({ request, context, pathSegments, runtimeServices }) => {
+  const path = pathSegments.join('/')
+  if (request.method === 'GET' && path === 'api/health') return json({ ok: true })
+  if (request.method === 'GET' && path === 'api/session') {
+    return json({ student: context.student ?? null, teacher: context.teacher ?? null })
   }
-}).listen(port, host, () => console.log(`Listening on ${host}:${port}${base}`))
+  if (path !== 'api/chat') return json({ error: 'Not found' }, 404)
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+  if ((!context.student && !context.teacher) || !context.dataScope) {
+    return json({ error: '请先确认平台身份，再重新执行本次操作' }, 401)
+  }
+  let messages
+  try {
+    const body = await readBody(request)
+    if (!['text', 'vision'].includes(body.kind)) throw new Error('请求类型无效')
+    messages = convertMessages(body.messages)
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : '请求格式无效' }, 400)
+  }
+  try {
+    const result = await runtimeServices.chatCompletion({
+      messages,
+      signal: request.signal,
+    })
+    if (typeof result.content !== 'string' || !result.content.trim()) {
+      return json({ error: '模型服务返回内容为空' }, 502)
+    }
+    return json({ content: result.content })
+  } catch {
+    return json({ error: '平台模型服务请求失败，请稍后重试' }, 502)
+  }
+})
