@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
 
-const base = '/' + (process.env.BASE_PATH || '').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.NEXT_PUBLIC_BASE_PATH || process.env.BASE_PATH || '').split('/').filter(Boolean).join('/')
 
 export default defineConfig({
   base: base === '/' ? '/' : base + '/',

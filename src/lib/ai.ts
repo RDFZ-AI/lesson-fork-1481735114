@@ -1,3 +1,5 @@
+import { lessonURL } from './identity'
+
 export type TextPart = { type: 'text'; text: string }
 export type ImagePart = { type: 'image_url'; image_url: { url: string; detail?: string } }
 export type ContentPart = string | Array<TextPart | ImagePart>
@@ -29,7 +31,7 @@ export async function callAI(
   kind: 'text' | 'vision',
   temperature = 0.7
 ): Promise<string> {
-  const res = await fetch(`${import.meta.env.BASE_URL}api/chat`, {
+  const res = await fetch(lessonURL('api/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages, kind, temperature }),
