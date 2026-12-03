@@ -1,15 +1,4 @@
-import { Settings } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { presetLabel } from '@/data/presets'
-import { isConfigured, useConfig } from '@/store/config'
-import { useSession } from '@/store/session'
-import { cn } from '@/lib/utils'
-
 export function TopBar() {
-  const config = useConfig()
-  const setSettingsOpen = useSession((s) => s.setSettingsOpen)
-  const ok = isConfigured(config)
-
   return (
     <header className="flex items-center justify-between px-1 pb-4 pt-5">
       <div className="flex items-center gap-3.5">
@@ -24,24 +13,6 @@ export function TopBar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs',
-            ok
-              ? 'border-[#b8e2d8] bg-primary-soft text-primary'
-              : 'border-line bg-surface text-ink-muted'
-          )}
-        >
-          <span
-            className={cn('h-[7px] w-[7px] rounded-full', ok ? 'bg-primary' : 'bg-[#b7c1be]')}
-          />
-          {ok ? `已配置 · ${presetLabel(config.preset)}` : '未配置 API'}
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
-          <Settings /> 设置
-        </Button>
-      </div>
     </header>
   )
 }

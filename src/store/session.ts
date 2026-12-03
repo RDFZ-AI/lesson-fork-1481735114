@@ -16,7 +16,6 @@ export interface GuideForm {
 
 interface SessionStore {
   activeTab: TabId
-  settingsOpen: boolean
 
   /* 图片诊断 */
   image: CurrentImage | null
@@ -31,7 +30,6 @@ interface SessionStore {
   guideSessionId: string | null
 
   setTab: (t: TabId) => void
-  setSettingsOpen: (open: boolean) => void
   setImage: (img: CurrentImage | null) => void
   setDiagnoseLoading: (loading: boolean) => void
   setDiagnosis: (d: { data: DiagnosisReport | null; raw: string; error?: string } | null) => void
@@ -47,7 +45,6 @@ interface SessionStore {
 
 export const useSession = create<SessionStore>()((set, get) => ({
   activeTab: 'diagnose',
-  settingsOpen: false,
 
   image: null,
   diagnoseLoading: false,
@@ -67,7 +64,6 @@ export const useSession = create<SessionStore>()((set, get) => ({
   guideSessionId: null,
 
   setTab: (t) => set({ activeTab: t }),
-  setSettingsOpen: (open) => set({ settingsOpen: open }),
   setImage: (img) => set({ image: img }),
   setDiagnoseLoading: (loading) => set({ diagnoseLoading: loading }),
   setDiagnosis: (d) => set({ diagnosis: d }),

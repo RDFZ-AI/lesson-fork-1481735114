@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { loadExamBank, pickQuestion, EXAM_QUESTIONS, type ExamQuestion } from '@/data/examQuestions'
 import { matchExamQuestions } from '@/lib/examMatch'
-import { useConfig } from '@/store/config'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 
@@ -59,10 +58,9 @@ export function ExamPractice() {
       }, 0)
       return
     }
-    if (!useConfig.getState().apiKey) return
     matchTimer.current = setTimeout(() => {
       setMatching(true)
-      matchExamQuestions(useConfig.getState(), t, pool)
+      matchExamQuestions(t, pool)
         .then((res) => {
           const ok = res !== null && res.length > 0
           setMatched(ok ? res : null)

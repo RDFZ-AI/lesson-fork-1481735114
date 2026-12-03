@@ -1,72 +1,45 @@
 # 化学启思 · 独立思考的化学学习伙伴
 
-> 先思考，后解析。拍照诊断错因 + AI 苏格拉底式引导学习。
+拍照诊断错因，结合教材章节进行苏格拉底式引导学习，先思考再看解析，并支持继续追问和真题练习。
 
-原版为单个 `app.js` + 手写 HTML/CSS 的纯静态页面（见 [aetherium 仓库](https://github.com/Alicia326/aetherium)），本项目是它的正式工程化重构版本。
+## 构建和启动
 
-## 功能
-
-- **📷 图片诊断**：上传题目 / 笔记照片，AI 按题型结构化定位错因、给出类比与学习建议，并可一键跳转到对应知识点的引导学习
-- **🧠 引导学习**：苏格拉底式两阶段引导——先出类比锚点和递进问题，学生写下思考后再给完整解析与错因分析，支持继续追问
-- **📚 人教版教材体系**：初中 + 高中必修/选择性必修共 6 本教材章节，按已学章节自动选取类比锚点
-- **🗂️ 本地历史记录**：诊断报告与学习对话自动保存在浏览器 IndexedDB，刷新不丢
-- **⚙️ 任意 OpenAI 兼容接口**：内置 OpenAI / DeepSeek / 通义千问 / Kimi / 智谱 GLM 预设，也可自定义；文本模型与视觉模型分开配置
-
-## 技术栈
-
-| 类别 | 选型 |
-| --- | --- |
-| 构建 | Vite + pnpm |
-| 框架 | React 19 + TypeScript（strict） |
-| 样式 | Tailwind CSS v4 |
-| 组件 | shadcn/ui 风格组件 + Radix Primitives |
-| 图标 | lucide-react |
-| 状态 | zustand |
-| 校验 | zod（大模型 JSON 输出的 schema 校验） |
-| 存储 | localStorage（API 配置）+ IndexedDB（历史记录，`idb`） |
-| 质量 | ESLint + tsc，统一 LF（`.gitattributes` / `.editorconfig`） |
-
-## 快速开始
+需要 Node.js 20.19+（或 22.12+）和 pnpm。正式部署使用同一个 Node 服务提供页面和模型接口：
 
 ```bash
-pnpm install
-pnpm dev       # 开发（默认 http://localhost:5173）
-pnpm build     # 类型检查 + 产出 dist/
-pnpm preview   # 预览构建产物
-pnpm lint      # ESLint
-pnpm typecheck # 仅类型检查
+pnpm install --frozen-lockfile
+pnpm run build
+HOSTNAME=0.0.0.0 PORT=3000 API_KEY=你的密钥 TEXT_MODEL=文本模型 VISION_MODEL=视觉模型 node dist/server/index.mjs
 ```
 
-首次使用请点右上角「设置」，填入任意 OpenAI 兼容接口的 Base URL 与 API Key。
+访问 `http://localhost:3000/`。只读健康检查为 `GET /api/health`，无需登录，服务启动后返回 200；它不检查模型配置或模型服务是否可用。
 
-## 数据与隐私
+构建结果为 `dist/public/`（页面及公开资源）和 `dist/server/`（Node 入口 `index.mjs`）。后台只使用 Node 内置模块，无额外运行依赖。发布时将两个目录保持为相邻的 `public/` 和 `server/`，从任意工作目录运行 `node server/index.mjs` 即可，无需源码或构建依赖。
 
-- **API Key**：只保存在浏览器 `localStorage`，请求由浏览器直连模型接口（注意接口需支持 CORS），不经任何后端
-- **图片**：仅在内存中临时持有，随诊断请求直接发给视觉模型，不写文件、不入库
-- **历史记录**：只存在本机 IndexedDB（`chem-qisi` 数据库），不上传服务器
-- 项目本身无后端、无数据库、无任何遥测
+### 模型配置
 
-## 目录结构
+后台调用 OpenAI 兼容的 `chat/completions` 接口：
 
-```
-src/
-├── main.tsx              # 入口（含旧版配置迁移）
-├── App.tsx               # 布局 + Tab 导航
-├── types.ts              # 全局类型
-├── data/                 # 教材章节、服务商预设（纯数据）
-├── lib/                  # AI 调用、prompt、zod schema、历史存储、守卫
-├── store/                # zustand：配置（持久化）/ 会话（内存）
-├── hooks/                # 拖拽上传等
-└── components/
-    ├── ui/               # shadcn 风格基础组件
-    ├── diagnose/         # 图片诊断
-    ├── guide/            # 引导学习
-    └── history/          # 历史记录
+- `API_KEY`：文本和视觉模型共用的密钥；也可分别设置 `TEXT_API_KEY`、`VISION_API_KEY`，各自优先。
+- `TEXT_MODEL`、`VISION_MODEL`：分别用于学习对话、题库匹配和图片诊断的模型名称；视觉模型需支持图片输入。
+- `API_BASE_URL`：共用的接口基础地址，默认 `https://api.openai.com/v1`；可分别用 `TEXT_BASE_URL`、`VISION_BASE_URL` 覆盖。
+- `HOSTNAME`、`PORT`：监听地址和端口，默认 `0.0.0.0`、`3000`。
+
+配置仅在后台读取，不要以 `VITE_` 前缀提供密钥。缺少模型配置不影响健康检查，但相应模型请求会返回错误。后台不保存请求内容；题图和对话会为生成结果发送给配置的模型服务商。
+
+### 部署到子路径
+
+构建和运行时使用相同的 `BASE_PATH`（例如 `/chem`）：
+
+```bash
+BASE_PATH=/chem pnpm run build
+BASE_PATH=/chem HOSTNAME=0.0.0.0 PORT=3000 API_KEY=你的密钥 TEXT_MODEL=文本模型 VISION_MODEL=视觉模型 node dist/server/index.mjs
 ```
 
-## Roadmap
+首页为 `/chem/`，健康检查为 `/chem/api/health`。反向代理需保留该路径前缀。
 
-- [ ] 流式输出（SSE 打字机效果）
-- [ ] 历史记录搜索 / 导出
-- [ ] 移动端深度适配
-- [ ] 可选的云端同步（后端服务）
+## 数据与开发
+
+诊断报告、题图及学习对话保存在浏览器原有的 `chem-qisi` IndexedDB 中；更新不会清除历史。旧版浏览器保存的 `chemqi_config_v1` 和 `chemqi_config_v2` 配置会在启动时删除。IndexedDB 按浏览器来源隔离，换域名或端口不会自动迁移历史。
+
+开发时先按上述方式构建并启动后台，再执行 `pnpm dev` 启动 Vite；Vite 将 API 请求代理到 `127.0.0.1:3000`。使用子路径时两个进程均设置相同的 `BASE_PATH`。`pnpm lint` 和 `pnpm typecheck` 分别检查代码和类型。

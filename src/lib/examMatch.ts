@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { callAI } from '@/lib/ai'
 import { parseAIJSON } from '@/lib/schemas'
 import type { ExamQuestion } from '@/data/examQuestions'
-import type { AIConfig } from '@/types'
 
 const matchSchema = z.object({ ids: z.array(z.string()) })
 
@@ -19,7 +18,6 @@ function filterByIds(pool: ExamQuestion[], ids: string[]): ExamQuestion[] {
  * 返回匹配到的题目；若专题为空或调用失败返回 null（调用方回退全库随机）。
  */
 export async function matchExamQuestions(
-  config: AIConfig,
   topic: string,
   pool: ExamQuestion[]
 ): Promise<ExamQuestion[] | null> {
@@ -44,7 +42,7 @@ export async function matchExamQuestions(
     { role: 'user' as const, content: `专题：${key}\n\n题库列表：\n${list}` },
   ]
 
-  const raw = await callAI(config, messages, config.textModel, 0.2)
+  const raw = await callAI(messages, 'text', 0.2)
   const parsed = parseAIJSON(raw, matchSchema)
   if (!parsed.ok) return null
 

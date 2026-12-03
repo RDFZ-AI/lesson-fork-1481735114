@@ -10,11 +10,9 @@ import { Spinner } from '@/components/Spinner'
 import { Markdown } from '@/components/Markdown'
 import { DiagnoseResult } from '@/components/diagnose/DiagnoseResult'
 import { callAI } from '@/lib/ai'
-import { requireConfig } from '@/lib/guards'
 import { DIAGNOSE_SYSTEM } from '@/lib/prompts'
 import { diagnosisSchema, parseAIJSON } from '@/lib/schemas'
 import { newSessionId, putSession } from '@/lib/history'
-import { useConfig } from '@/store/config'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 import type { DiagnoseHistoryPayload } from '@/types'
@@ -59,7 +57,6 @@ export function DiagnoseTab() {
       toast.error('请先上传一张图片')
       return
     }
-    if (!requireConfig(true)) return
 
     setLoading(true)
     setDiagnosis(null)
@@ -72,9 +69,7 @@ export function DiagnoseTab() {
       '请诊断这张图片中的化学学习内容，重点分析错因。'
 
     try {
-      const config = useConfig.getState()
       const raw = await callAI(
-        config,
         [
           { role: 'system', content: DIAGNOSE_SYSTEM },
           {
@@ -85,7 +80,7 @@ export function DiagnoseTab() {
             ],
           },
         ],
-        config.visionModel,
+        'vision',
         0.4
       )
       const parsed = parseAIJSON(raw, diagnosisSchema)
@@ -206,8 +201,7 @@ export function DiagnoseTab() {
           <div className="mt-3.5 flex items-start gap-2 rounded-[10px] border border-[#f3dcb6] bg-accent-soft px-3 py-2.5 text-[12.5px] leading-relaxed text-[#8a5a12]">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             <span>
-              图片诊断必须使用<strong>视觉模型</strong>。请在设置里填写支持图片的模型（如 gpt-4o /
-              qwen-vl-max / glm-4v-plus），否则会报错。
+              图片诊断需要使用支持图片输入的视觉模型，由服务部署者配置。
             </span>
           </div>
 
@@ -257,7 +251,7 @@ export function DiagnoseTab() {
                   <h3 className="mb-2 font-semibold text-danger">诊断失败</h3>
                   <p className="text-[13.5px]">{diagnosis.error}</p>
                   <p className="mt-2 text-xs text-ink-muted">
-                    请检查视觉模型是否支持图片输入、API 余额与跨域设置。
+                    请联系服务部署者检查视觉模型配置。
                   </p>
                 </div>
               ) : (
