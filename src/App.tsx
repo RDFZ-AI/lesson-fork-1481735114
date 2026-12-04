@@ -1,7 +1,6 @@
 import { BookOpen, Camera, History } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { TopBar } from '@/components/TopBar'
-import { SettingsDrawer } from '@/components/SettingsDrawer'
 import { DiagnoseTab } from '@/components/diagnose/DiagnoseTab'
 import { GuideTab } from '@/components/guide/GuideTab'
 import { HistoryTab } from '@/components/history/HistoryTab'
@@ -47,10 +46,9 @@ export default function App() {
       </main>
 
       <footer className="pt-6 text-center text-xs text-ink-muted">
-        API Key 只保存在你的浏览器本地，不会上传到任何服务器 · 化学启思
+        化学启思 · 先思考，后解析
       </footer>
 
-      <SettingsDrawer />
       <Toaster position="bottom-center" richColors />
     </div>
   )

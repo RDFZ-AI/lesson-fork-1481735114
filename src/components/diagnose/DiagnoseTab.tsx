@@ -10,11 +10,9 @@ import { Spinner } from '@/components/Spinner'
 import { Markdown } from '@/components/Markdown'
 import { DiagnoseResult } from '@/components/diagnose/DiagnoseResult'
 import { callAI } from '@/lib/ai'
-import { requireConfig } from '@/lib/guards'
 import { DIAGNOSE_SYSTEM } from '@/lib/prompts'
 import { diagnosisSchema, parseAIJSON } from '@/lib/schemas'
 import { newSessionId, putSession } from '@/lib/history'
-import { useConfig } from '@/store/config'
 import { useSession } from '@/store/session'
 import { cn } from '@/lib/utils'
 import type { DiagnoseHistoryPayload } from '@/types'
@@ -59,7 +57,6 @@ export function DiagnoseTab() {
       toast.error('请先上传一张图片')
       return
     }
-    if (!requireConfig(true)) return
 
     setLoading(true)
     setDiagnosis(null)
@@ -72,9 +69,7 @@ export function DiagnoseTab() {
       '请诊断这张图片中的化学学习内容，重点分析错因。'
 
     try {
-      const config = useConfig.getState()
       const raw = await callAI(
-        config,
         [
           { role: 'system', content: DIAGNOSE_SYSTEM },
           {
@@ -85,7 +80,7 @@ export function DiagnoseTab() {
             ],
           },
         ],
-        config.visionModel,
+        'vision',
         0.4
       )
       const parsed = parseAIJSON(raw, diagnosisSchema)

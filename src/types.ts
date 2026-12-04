@@ -1,15 +1,6 @@
 import type { z } from 'zod'
 import type { diagnosisSchema, guide1Schema, guide2Schema, summarySchema } from '@/lib/schemas'
 
-/* ---------- 大模型接入配置 ---------- */
-export interface AIConfig {
-  preset: string
-  baseURL: string
-  apiKey: string
-  textModel: string
-  visionModel: string
-}
-
 /* ---------- 图片诊断报告 ---------- */
 export type DiagnosisReport = z.infer<typeof diagnosisSchema>
 export type Guide1Data = z.infer<typeof guide1Schema>
